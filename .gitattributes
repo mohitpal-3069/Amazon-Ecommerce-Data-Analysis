@@ -5,3 +5,4 @@
 powerbi/Amazon.Report/** linguist-generated=true
 powerbi/Amazon.SemanticModel/model.bim linguist-generated=true
 legacy/** linguist-vendored=true
+data/catalog.csv text eol=lf

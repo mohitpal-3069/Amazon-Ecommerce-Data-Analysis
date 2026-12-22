@@ -4,7 +4,7 @@ import pandas as pd
 
 ROOT=Path(__file__).resolve().parent
 def read(name):
-    return (ROOT/name).read_text(encoding="utf8")
+    return (ROOT/"offline"/name).read_text(encoding="utf8")
 
 def database():
     db=duckdb.connect()

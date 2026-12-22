@@ -1,5 +1,11 @@
 # Market Lens · Amazon India
 
+## MySQL 8 analytics
+
+From the repository root connect to a trusted local MySQL 8 server with `mysql --local-infile=1 --default-character-set=utf8mb4 -u YOUR_USER -p`. Run `SOURCE run_mysql.sql` at the mysql prompt. The server must allow local imports (check `SHOW VARIABLES LIKE 'local_infile';`). The script creates **amazon_analysis**. Use a fresh schema name for a second import. It does not drop existing data. Stop on any import errors.
+
+The MySQL scripts import the eight raw catalog fields, clean prices and ratings, deduplicate products and run 16 analyses. The Streamlit app uses the bundled offline DuckDB queries in offline/.
+
 Which discounts merit review, and how reliable are product ratings? This analysis compares price, discount and customer feedback across 1,351 unique products. The median offer is ₹899 with a 49% median advertised discount.
 
 ![Category overview](screenshots/overview.png)
@@ -45,14 +51,14 @@ The first eight product fields of [Karkavel's Kaggle Amazon Sales Dataset](https
 ```mermaid
 flowchart LR
  A[Kaggle snapshot] --> B[SQL parsing and deduplication]
- B --> C[DuckDB or PostgreSQL]
+ B --> C[DuckDB or MySQL]
  C --> D[Power BI snapshot]
  C --> E[Streamlit]
  F[Authorized CSV] --> E
  G[Daily FX] --> E
 ```
 
-Run `psql -d your_database -f run_postgres.sql` from the repository root in a fresh database. It creates the amazon_analysis schema in one transaction and refuses to overwrite an existing schema. The same SQL runs locally in DuckDB. Legacy scripts are preserved in legacy/ for historical comparison only.
+
 
 Use [the Power BI guide](powerbi/README.md) to refresh the embedded report. The container definition and GitHub workflow are provided for deployment and testing. No hosted app or scheduled external service is required.
 

@@ -1,13 +1,16 @@
 -- 01 Category benchmarks
-SELECT main_category,count(*) products,percentile_cont(0.5) within group(order by price) median_inr,avg(discount_pct) avg_discount,avg(rating) avg_rating FROM amazon_products GROUP BY main_category ORDER BY products DESC;
+SELECT * FROM category_benchmarks ORDER BY products DESC;
 -- 02 Category share
 SELECT main_category,100.0*count(*)/sum(count(*)) over() share_pct FROM amazon_products GROUP BY main_category ORDER BY share_pct DESC;
 -- 03 Price distribution
 SELECT price_band,count(*) products,avg(rating) mean_rating FROM amazon_products GROUP BY price_band ORDER BY price_band;
 -- 04 Discount and rating correlation
-SELECT main_category,count(rating) observations,corr(rating,discount_pct) correlation FROM amazon_products GROUP BY main_category HAVING count(rating)>=30;
+SELECT main_category,COUNT(*) observations,
+ (AVG(rating*discount_pct)-AVG(rating)*AVG(discount_pct)) /
+ NULLIF(STDDEV_POP(rating)*STDDEV_POP(discount_pct),0) correlation
+ FROM amazon_products WHERE rating IS NOT NULL GROUP BY main_category HAVING COUNT(*)>=30;
 -- 05 Most rated in category
-WITH r AS (SELECT *,row_number() over(partition by main_category order by rating_count desc nulls last,product_id) pos FROM amazon_products WHERE rating_count IS NOT NULL) SELECT main_category,product_name,rating_count,pos FROM r WHERE pos<=3 ORDER BY main_category,pos;
+WITH r AS (SELECT *,row_number() over(partition by main_category order by rating_count desc,product_id) pos FROM amazon_products WHERE rating_count IS NOT NULL) SELECT main_category,product_name,rating_count,pos FROM r WHERE pos<=3 ORDER BY main_category,pos;
 -- 06 Discount checks over one percentage point
 SELECT product_id,price,list_price,discount_pct,100.0*saving/list_price calculated FROM amazon_products WHERE mismatch=1;
 -- 07 Highly rated with limited evidence
@@ -15,7 +18,7 @@ SELECT product_name,rating,rating_count FROM amazon_products WHERE rating>=4.5 A
 -- 08 Largest rupee savings
 SELECT product_name,saving,price FROM amazon_products ORDER BY saving DESC LIMIT 20;
 -- 09 Price outliers by category
-WITH q AS (SELECT main_category,percentile_cont(0.25) within group(order by price) lo,percentile_cont(0.75) within group(order by price) hi FROM amazon_products GROUP BY main_category HAVING count(*)>=20) SELECT main_category,product_id,price,hi+1.5*(hi-lo) upper_fence FROM amazon_products JOIN q USING(main_category) WHERE price>hi+1.5*(hi-lo) ORDER BY price DESC;
+SELECT main_category,product_id,price,hi+1.5*(hi-lo) upper_fence FROM amazon_products JOIN category_benchmarks USING(main_category) WHERE products>=20 AND price>hi+1.5*(hi-lo) ORDER BY price DESC;
 -- 10 Discounts by band
 SELECT discount_band,count(*) products,avg(rating) mean_rating,avg(saving) mean_saving FROM amazon_products GROUP BY discount_band ORDER BY discount_band;
 -- 11 Products below category mean with above average ratings
