@@ -39,3 +39,19 @@ class TestCatalog(unittest.TestCase):
                 f.write_text(f.read_text()+f"{asin},200,2025-01-01T00:00:00Z\n")
                 app.run()
                 self.assertTrue(app.error)
+
+class MonitorTests(unittest.TestCase):
+    def test_observation_history(self):
+        from monitoring import compare
+        now=pd.Timestamp("2026-01-03",tz="UTC")
+        def check(day,price,old):
+            return compare(pd.DataFrame(dict(product_id=["A"],price=[price],observed_at=[now-pd.Timedelta(days=day)])),old,now)
+        first=check(2,100,None)
+        self.assertTrue(first.stale.iloc[0])
+        self.assertTrue(first.previous_INR.isna().all())
+        second=check(0,75,first)
+        self.assertEqual(check(0,75,second).since_previous_pct.iloc[0],-25)
+        with self.assertRaises(ValueError):
+            check(0,81,second)
+        with self.assertRaises(ValueError):
+            check(1,81,second)

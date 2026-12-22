@@ -55,3 +55,9 @@ flowchart LR
 Run `psql -d your_database -f run_postgres.sql` from the repository root in a fresh database. It creates the amazon_analysis schema in one transaction and refuses to overwrite an existing schema. The same SQL runs locally in DuckDB. Legacy scripts are preserved in legacy/ for historical comparison only.
 
 Use [the Power BI guide](powerbi/README.md) to refresh the embedded report. The container definition and GitHub workflow are provided for deployment and testing. No hosted app or scheduled external service is required.
+
+## Price alerts and hosting
+
+Use Price monitor to compare consecutive snapshots. Keep the same browser session open and update the local file or replace the upload. Each ID needs a newer timestamp to establish a change. Repeated checks retain the latest comparison. Records absent from the next snapshot lose their history. Reset comparison clears the selected source's baseline. The adjustable threshold defaults to 10%. Alerts exclude observations at least 24 hours old. Archive differences are shown separately. No live Amazon retailer connection is bundled.
+
+The Render blueprint runs the Docker dashboard on port 8501. For a public example leave AMAZON_PRICE_CSV unset. Power BI stays a separate local report. Microsoft’s Tabular Object Model loaded the model definition with 14 columns and 17 measures. Desktop refresh and visual rendering require Power BI Desktop.

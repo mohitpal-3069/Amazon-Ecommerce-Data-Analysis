@@ -1,3 +1,4 @@
+from monitoring import compare
 from datetime import datetime,timezone
 from pathlib import Path
 from io import BytesIO
@@ -20,6 +21,7 @@ if page=="Price monitor":
     st.caption("Compare a trusted price export against the historical catalog. FX is a separate daily reference.")
     uploaded=st.file_uploader("Optional price snapshot · CSV",type="csv")
     st.download_button("Download blank template","product_id,price,observed_at\n","price_template.csv")
+    threshold=st.slider("Price drop alert (%)",1,50,10)
     auto=st.toggle("Check price file every minute while open",True)
     @st.fragment(run_every=60 if auto else None)
     def refresh():
@@ -57,11 +59,29 @@ if page=="Price monitor":
         except (ValueError,OSError,TypeError):
             st.error("Invalid feed. Supply one positive INR price and a valid UTC timestamp per product ID.")
             return
-        m=f.merge(all_data[["product_id","product_name","price"]],on="product_id",suffixes=("_feed","_archive"))
+        key="upload_history" if uploaded else "file_history"
+        if st.button("Reset comparison"):
+            st.session_state.pop(key,None)
+        try:
+            current=compare(f,st.session_state.get(key),now)
+        except ValueError as exc:
+            st.error(str(exc))
+            return
+        st.session_state[key]=current
+        m=current.reset_index().merge(all_data[["product_id","product_name","price"]],on="product_id",suffixes=("_feed","_archive"))
         st.caption(f"{len(m)} matches · {len(f)-len(m)} unknown IDs · Oldest observation {f.observed_at.min()}")
         if (now-f.observed_at.min()).days>=1:st.warning("Some observations are at least 24 hours old.")
+        if m.empty:
+            st.warning("No product IDs matched. Check the export against the catalog.")
+            return
         m["change_pct"]=100*(m.price_feed/m.price_archive-1)
-        st.metric("At least 10% below archive",int(m.change_pct.le(-10).sum()))
+        alerts=m[(~m.stale) & m.since_previous_pct.round(6).le(-threshold)]
+        left,right=st.columns(2)
+        left.metric(f"At least {threshold}% below archive",int(m.change_pct.round(6).le(-threshold).sum()))
+        right.metric("Fresh drops vs previous observation",len(alerts))
+        st.caption("change_pct uses the historical catalog. New drops require two successive observations in this session and a current price under 24 hours old.")
+        if len(alerts):
+            st.download_button("Download price alerts",alerts.drop(columns="product_name").to_csv(index=False),"price_alerts.csv")
         st.dataframe(m.sort_values("change_pct"),hide_index=True,width="stretch")
     refresh()
     st.stop()
