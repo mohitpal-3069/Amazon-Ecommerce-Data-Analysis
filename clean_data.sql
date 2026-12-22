@@ -1,62 +1,26 @@
--- Day 1: transform raw CSV text into validated analytics-ready values.
--- The raw table is never modified; rerun this script safely after a reload.
-
-TRUNCATE TABLE amazon_products;
-
-WITH standardized AS (
-    SELECT
-        NULLIF(BTRIM(product_id), '') AS product_id,
-        NULLIF(BTRIM(product_name), '') AS product_name,
-        NULLIF(BTRIM(category), '') AS category,
-        NULLIF(BTRIM(about_product), '') AS about_product,
-        NULLIF(BTRIM(user_id), '') AS user_id,
-        NULLIF(BTRIM(user_name), '') AS user_name,
-        NULLIF(BTRIM(review_id), '') AS review_id,
-        NULLIF(BTRIM(review_title), '') AS review_title,
-        NULLIF(BTRIM(review_content), '') AS review_content,
-        NULLIF(BTRIM(img_link), '') AS img_link,
-        NULLIF(BTRIM(product_link), '') AS product_link,
-        NULLIF(REGEXP_REPLACE(discounted_price, '[^0-9.]', '', 'g'), '')::NUMERIC(10,2) AS discounted_price,
-        NULLIF(REGEXP_REPLACE(actual_price, '[^0-9.]', '', 'g'), '')::NUMERIC(10,2) AS actual_price,
-        NULLIF(REGEXP_REPLACE(discount_percentage, '[^0-9.]', '', 'g'), '')::NUMERIC(5,2) AS discount_percentage,
-        NULLIF(REGEXP_REPLACE(rating, '[^0-9.]', '', 'g'), '')::NUMERIC(2,1) AS rating,
-        NULLIF(REGEXP_REPLACE(rating_count, '[^0-9]', '', 'g'), '')::INTEGER AS rating_count
-    FROM amazon_products_raw
-),
-valid_rows AS (
-    SELECT *
-    FROM standardized
-    WHERE product_id IS NOT NULL
-      AND product_name IS NOT NULL
-      AND (discounted_price IS NULL OR discounted_price >= 0)
-      AND (actual_price IS NULL OR actual_price >= 0)
-      AND (discount_percentage IS NULL OR discount_percentage BETWEEN 0 AND 100)
-      AND (rating IS NULL OR rating BETWEEN 0 AND 5)
-      AND (rating_count IS NULL OR rating_count >= 0)
-),
-deduplicated AS (
-    SELECT DISTINCT ON (product_id) *
-    FROM valid_rows
-    ORDER BY product_id, rating_count DESC NULLS LAST, rating DESC NULLS LAST
+CREATE TABLE amazon_products AS
+WITH parsed AS (
+ SELECT trim(product_id) product_id, trim(product_name) product_name,
+ split_part(category,'|',1) main_category, split_part(category,'|',2) sub_category,
+ cast(replace(replace(discounted_price,'₹',''),',','') as decimal(12,2)) price,
+ cast(replace(replace(actual_price,'₹',''),',','') as decimal(12,2)) list_price,
+ cast(replace(discount_percentage,'%','') as integer) discount_pct,
+ cast(nullif(rating,'|') as decimal(3,1)) rating,
+ cast(nullif(replace(rating_count,',',''),'') as integer) rating_count
+ FROM amazon_products_raw
+), ranked AS (
+ SELECT *,row_number() over(partition by product_id order by rating_count desc nulls last,
+ rating desc nulls last, main_category,sub_category,product_name,price,list_price,discount_pct) rn
+ FROM parsed WHERE product_id<>'' AND price>0 AND list_price>=price
+ AND discount_pct between 0 and 100 AND (rating is null or rating between 1 and 5)
 )
-INSERT INTO amazon_products (
-    product_id, product_name, category, main_category, sub_category,
-    discounted_price, actual_price, discount_percentage, rating, rating_count,
-    about_product, user_id, user_name, review_id, review_title, review_content,
-    img_link, product_link
-)
-SELECT
-    product_id,
-    product_name,
-    category,
-    SPLIT_PART(category, '|', 1) AS main_category,
-    NULLIF(SPLIT_PART(category, '|', 2), '') AS sub_category,
-    discounted_price,
-    actual_price,
-    discount_percentage,
-    rating,
-    rating_count,
-    about_product, user_id, user_name, review_id, review_title, review_content,
-    img_link, product_link
-FROM deduplicated;
-
+SELECT product_id, product_name,main_category,sub_category,price,list_price,
+ discount_pct,rating,rating_count,list_price-price saving,
+ case when price<500 then 'A · Under 500' when price<2000 then 'B · 500–1999'
+ when price<10000 then 'C · 2000–9999' else 'D · 10000+' end price_band,
+ case when discount_pct<20 then 'A · 0–19%' when discount_pct<40 then 'B · 20–39%'
+ when discount_pct<60 then 'C · 40–59%' else 'D · 60%+' end discount_band,
+ case when rating_count is null then 'Unknown' when rating_count<100 then 'Low'
+ when rating_count<1000 then 'Medium' else 'High' end evidence,
+ case when abs(100.0*(list_price-price)/list_price-discount_pct)>1 then 1 else 0 end mismatch
+FROM ranked WHERE rn=1;

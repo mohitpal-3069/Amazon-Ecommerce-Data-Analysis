@@ -1,2 +1,7 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+*.sql linguist-language=SQL linguist-detectable=true
+*.dax linguist-language=DAX linguist-detectable=true
+powerbi/Amazon.Report/** linguist-generated=true
+powerbi/Amazon.SemanticModel/model.bim linguist-generated=true
+legacy/** linguist-vendored=true

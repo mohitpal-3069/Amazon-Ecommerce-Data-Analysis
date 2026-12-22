@@ -1,0 +1,41 @@
+import unittest
+import os
+import tempfile
+from pathlib import Path
+from unittest.mock import patch
+import pandas as pd
+import requests
+from streamlit.testing.v1 import AppTest
+from pipeline import ROOT, database, queries, read
+
+class TestCatalog(unittest.TestCase):
+    def test_validation(self):
+        with database() as db:
+            self.assertEqual(db.execute(read("verify_cleaning.sql")).fetchone()[:5],(1351,1351,1,2,0))
+            self.assertEqual(db.execute("select count(*) from amazon_products_raw").fetchone()[0],1465)
+            self.assertEqual(len(queries()),16)
+            for name,q in queries().items():
+                db.execute(q).fetchall()
+
+    def test_export(self):
+        with database() as db:
+            clean=db.execute("SELECT * FROM amazon_products ORDER BY product_id").df()
+            pd.testing.assert_frame_equal(clean,pd.read_csv(ROOT/"powerbi/Products.csv"),check_dtype=False)
+
+    @patch("requests.get",side_effect=requests.Timeout())
+    def test_app(self,_):
+        with tempfile.TemporaryDirectory() as tmp:
+            f=Path(tmp)/"feed.csv"
+            asin=pd.read_csv(ROOT/"powerbi/Products.csv").product_id.iloc[0]
+            f.write_text(f"product_id,price,observed_at\n{asin},120,2025-01-01T00:00:00Z\n")
+            with patch.dict(os.environ,AMAZON_PRICE_CSV=str(f)):
+                app=AppTest.from_file("dashboard.py",default_timeout=40).run()
+                self.assertFalse(app.exception)
+                for page in ["Price lab","Ratings","Product explorer","SQL & quality","Price monitor"]:
+                    app.radio[0].set_value(page).run()
+                    self.assertFalse(app.exception)
+                    self.assertTrue(app.dataframe)
+                self.assertEqual(len(app.dataframe[0].value),1)
+                f.write_text(f.read_text()+f"{asin},200,2025-01-01T00:00:00Z\n")
+                app.run()
+                self.assertTrue(app.error)

@@ -1,100 +1,57 @@
-# Amazon E-commerce Data Analysis
+# Market Lens · Amazon India
 
-## Project Overview
+Which discounts merit review, and how reliable are product ratings? This analysis compares price, discount and customer feedback across 1,351 unique products. The median offer is ₹899 with a 49% median advertised discount.
 
-An end-to-end data analysis project using PostgreSQL and SQL to clean, validate, and analyze Amazon product data. The project focuses on product pricing, discounts, ratings, reviews, and category-level analysis.
+![Category overview](screenshots/overview.png)
 
-## Dataset
+[Power BI project](powerbi/Amazon.pbip) · [Business findings](insights.md) · [SQL queries](queries.sql) · [Ratings](screenshots/ratings.png) · [Scenario](screenshots/scenario.png)
 
-The dataset contains Amazon product-level information including:
+## Run locally
 
-- Product ID and product name
-- Product category and subcategory
-- Actual price
-- Discounted price
-- Discount percentage
-- Product rating
-- Rating count
-- Review information
+Extract the project and open Start Dashboard.cmd on Windows with Python 3.12. Alternatively, use a virtual environment in the project folder.
 
-The original CSV data is preserved in a raw PostgreSQL table before cleaning and transformation.
-
-## Day 1 — Data Preparation & Cleaning
-
-The project uses a two-table approach:
-
-- `amazon_products_raw` — stores the original imported CSV data.
-- `amazon_products` — stores the cleaned and analytics-ready data.
-
-### Data Cleaning
-
-The cleaning process includes:
-
-- Standardizing text fields
-- Removing unnecessary whitespace
-- Converting price fields from text to numeric values
-- Converting ratings to numeric values
-- Converting rating counts to integers
-- Cleaning discount percentages
-- Separating product categories into main and subcategories
-- Removing invalid records
-- Removing duplicate product IDs
-
-### Data Validation
-
-The cleaned dataset was validated for:
-
-- Duplicate product IDs
-- Missing values
-- Invalid price values
-- Invalid discount percentages
-- Invalid ratings
-- Invalid rating counts
-- Overall numeric ranges
-
-### Current Data Quality Results
-
-| Metric | Result |
-|---|---:|
-| Raw records | 1,465 |
-| Cleaned records | 1,351 |
-| Records not retained | 114 |
-| Unique product IDs | 1,351 |
-| Discounted price range | 39 – 77,990 |
-| Actual price range | 39 – 139,990 |
-| Rating range | 2.0 – 5.0 |
-
-The cleaned dataset contains no duplicate product IDs and passes the implemented numeric range validation checks.
-
-## Project Structure
-
-```text
-Amazon-Ecommerce-Data-Analysis/
-│
-├── schema.sql
-├── clean_data.sql
-├── verify_cleaning.sql
-├── queries.sql
-├── insights.md
-└── README.md
+```sh
+python -m pip install -r requirements.txt
+python pipeline.py
+python -m unittest -v
+python -m streamlit run dashboard.py --server.address 127.0.0.1
 ```
 
-### SQL Files
+|View|Use|
+|---|---|
+|Overview|Filter category and price range, compare medians and rating averages.|
+|Price lab|Set a discount against list prices and export hypothetical offers.|
+|Ratings|Review rating concentration, correlation and small samples.|
+|Product explorer|Find a product name or ID and download the selection.|
+|Price monitor|Compare authorized observations with the historical snapshot.|
+|SQL & quality|Inspect the whole dataset using 16 saved queries and validation checks.|
 
-- `schema.sql` — creates the raw and cleaned database tables.
-- `clean_data.sql` — transforms raw text data into an analytics-ready format.
-- `verify_cleaning.sql` — performs data-quality and validation checks.
-- `queries.sql` — contains SQL analysis queries.
-- `insights.md` — documents business insights derived from the analysis.
+## Monitoring
 
-## Tools Used
+The historical dataset cannot supply today's Amazon offers. Price monitor accepts a manual CSV upload or reads a regularly replaced local file specified by AMAZON_PRICE_CSV. It checks the file every minute while open. An uploaded file stays unchanged until replaced. Provide one row per product ID, positive prices in INR and UTC observation times. Compare exactly matching IDs only. Unknown IDs are counted separately. Observations at least 24 hours old trigger a warning. The 10% drop threshold is a review flag relative to the historical snapshot.
 
-- PostgreSQL
-- SQL
-- GitHub
+```csv
+product_id,price,observed_at
+```
 
-## Project Status
+Set the variable in PowerShell before starting the app, for example `$env:AMAZON_PRICE_CSV="C:\Exports\prices.csv"`. Use an authorized export outside the repository. The app has no authentication. Do not attach private data to a public deployment.
 
-**Completed:** Data import, cleaning, transformation, and validation.
+[Frankfurter](https://api.frankfurter.dev/v1/latest?base=USD&symbols=INR) supplies a dated USD/INR reference. The app rechecks hourly or on demand. Conversion illustrates currency exposure only. Price collection from Amazon and intraday exchange quotes are outside this project.
 
-**Next:** Exploratory SQL analysis of pricing, discounts, ratings, reviews, and product categories.
+## Data and reproduction
+
+The first eight product fields of [Karkavel's Kaggle Amazon Sales Dataset](https://www.kaggle.com/datasets/karkavelrajaj/amazon-sales-dataset) are stored in data/catalog.csv. User names, review text and user IDs are excluded. No order date, units sold, costs or revenue are provided. This is a product sample, so no sales forecasts are inferred.
+
+```mermaid
+flowchart LR
+ A[Kaggle snapshot] --> B[SQL parsing and deduplication]
+ B --> C[DuckDB or PostgreSQL]
+ C --> D[Power BI snapshot]
+ C --> E[Streamlit]
+ F[Authorized CSV] --> E
+ G[Daily FX] --> E
+```
+
+Run `psql -d your_database -f run_postgres.sql` from the repository root in a fresh database. It creates the amazon_analysis schema in one transaction and refuses to overwrite an existing schema. The same SQL runs locally in DuckDB. Legacy scripts are preserved in legacy/ for historical comparison only.
+
+Use [the Power BI guide](powerbi/README.md) to refresh the embedded report. The container definition and GitHub workflow are provided for deployment and testing. No hosted app or scheduled external service is required.

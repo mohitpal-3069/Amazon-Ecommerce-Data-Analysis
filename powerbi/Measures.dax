@@ -1,0 +1,17 @@
+Product Count = DISTINCTCOUNT(Products[product_id])
+Category Count = DISTINCTCOUNT(Products[main_category])
+Median Price = MEDIAN(Products[price])
+Median List = MEDIAN(Products[list_price])
+Mean Price = AVERAGE(Products[price])
+Median Discount = MEDIAN(Products[discount_pct]) / 100
+Average Discount = AVERAGE(Products[discount_pct]) / 100
+Median Saving = MEDIAN(Products[saving])
+Average Rating = AVERAGE(Products[rating])
+Rated Products = COUNT(Products[rating])
+Rating Coverage = DIVIDE([Rated Products],[Product Count])
+Low Evidence = CALCULATE([Product Count],KEEPFILTERS(Products[evidence]="Low")) + 0
+Deep Discounts = CALCULATE([Product Count],KEEPFILTERS(Products[discount_pct]>=60)) + 0
+Deep Share = DIVIDE([Deep Discounts],[Product Count])
+Mismatch Count = SUM(Products[mismatch])
+Scenario Price = [Median List] * 0.85
+Weighted Rating = VAR validRows = FILTER(Products,NOT ISBLANK(Products[rating]) && Products[rating_count]>0) RETURN DIVIDE(SUMX(validRows,Products[rating]*Products[rating_count]),SUMX(validRows,Products[rating_count]))
