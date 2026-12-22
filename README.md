@@ -67,3 +67,9 @@ Use [the Power BI guide](powerbi/README.md) to refresh the embedded report. The 
 Use Price monitor to compare consecutive snapshots. Keep the same browser session open and update the local file or replace the upload. Each ID needs a newer timestamp to establish a change. Repeated checks retain the latest comparison. Records absent from the next snapshot lose their history. Reset comparison clears the selected source's baseline. The adjustable threshold defaults to 10%. Alerts exclude observations at least 24 hours old. Archive differences are shown separately. No live Amazon retailer connection is bundled.
 
 The Render blueprint runs the Docker dashboard on port 8501. For a public example leave AMAZON_PRICE_CSV unset. Power BI stays a separate local report. Microsoft’s Tabular Object Model loaded the model definition with 14 columns and 17 measures. Desktop refresh and visual rendering require Power BI Desktop.
+
+## Authorized HTTPS pricing
+
+Private installations can set AMAZON_PRICE_URL to a trusted direct HTTPS CSV endpoint with product_id, price (INR), observed_at (UTC). An optional AMAZON_PRICE_TOKEN is sent as a bearer token. Keep credentials out of Git. Uploads take precedence over AMAZON_PRICE_CSV, which takes precedence over HTTPS. Only direct HTTP 200 responses up to 5 MB are accepted. The open monitor polls once per minute per session. Disable polling if the provider limits requests. Every visitor can view the configured data, so leave both feed settings unset on public hosts.
+
+No provider or subscription is included. This connector consumes CSV exports, not the Amazon Creators API JSON format. Check the provider permits your intended use before connecting.

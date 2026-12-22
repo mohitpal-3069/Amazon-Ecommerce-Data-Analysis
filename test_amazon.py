@@ -55,3 +55,20 @@ class MonitorTests(unittest.TestCase):
             check(0,81,second)
         with self.assertRaises(ValueError):
             check(1,81,second)
+
+
+class FeedTests(unittest.TestCase):
+    @patch("requests.get")
+    def test_https(self, get):
+        from monitoring import fetch_snapshot
+        response=get.return_value.__enter__.return_value
+        response.status_code=200
+        response.iter_content.return_value=[b"product_id,price,observed_at\n",b"B001,99,2026-01-01T00:00:00Z"]
+        data=fetch_snapshot("https://example.invalid/prices.csv","test-token")
+        self.assertIn(b"B001,99",data)
+        self.assertFalse(get.call_args.kwargs["allow_redirects"])
+        response.status_code=302
+        with self.assertRaises(ValueError):
+            fetch_snapshot("https://example.invalid/prices.csv")
+        with self.assertRaises(ValueError):
+            fetch_snapshot("http://example.invalid/feed")

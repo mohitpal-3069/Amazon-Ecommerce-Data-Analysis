@@ -1,4 +1,4 @@
-from monitoring import compare
+from monitoring import compare, fetch_snapshot
 from datetime import datetime,timezone
 from pathlib import Path
 from io import BytesIO
@@ -22,7 +22,7 @@ if page=="Price monitor":
     uploaded=st.file_uploader("Optional price snapshot · CSV",type="csv")
     st.download_button("Download blank template","product_id,price,observed_at\n","price_template.csv")
     threshold=st.slider("Price drop alert (%)",1,50,10)
-    auto=st.toggle("Check price file every minute while open",True)
+    auto=st.toggle("Check configured feed every minute while open",True)
     @st.fragment(run_every=60 if auto else None)
     def refresh():
         manual=st.button("Check now")
@@ -47,11 +47,20 @@ if page=="Price monitor":
             st.metric("USD 1 in INR",f"₹{rate:.2f}")
             st.caption(f"Frankfurter · reference date {day} · Historical median price at this rate USD {all_data.price.median()/rate:.2f}")
         src=os.getenv("AMAZON_PRICE_CSV")
-        if not src and uploaded is None:
-            st.info("No live price feed connected. Upload a CSV or configure AMAZON_PRICE_CSV with a regularly replaced local file.")
+        endpoint=os.getenv("AMAZON_PRICE_URL")
+        if not src and not endpoint and uploaded is None:
+            st.info("No live price feed connected. Upload a CSV or configure AMAZON_PRICE_CSV or AMAZON_PRICE_URL on a private server.")
             return
         try:
-            raw=uploaded.getvalue() if uploaded else Path(src).read_bytes()
+            if uploaded is not None:
+                raw=uploaded.getvalue()
+                st.caption("Uploaded snapshot")
+            elif src:
+                raw=Path(src).read_bytes()
+                st.caption("Configured local file")
+            else:
+                raw=fetch_snapshot(endpoint,os.getenv("AMAZON_PRICE_TOKEN"))
+                st.caption("Configured HTTPS snapshot")
             f=pd.read_csv(BytesIO(raw),usecols=["product_id","price","observed_at"],dtype={"product_id":str})
             f.price=pd.to_numeric(f.price)
             f.observed_at=pd.to_datetime(f.observed_at,utc=True)
